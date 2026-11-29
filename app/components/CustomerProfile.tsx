@@ -1,0 +1,241 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+// Data user yang ditampilkan pada menu profil.
+type ProfileUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+};
+
+type CustomerProfileProps = {
+  user: ProfileUser | null;
+};
+
+export default function CustomerProfile({ user }: CustomerProfileProps) {
+  const router = useRouter();
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Membuat inisial nama untuk avatar.
+  const initials =
+    user?.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word.charAt(0))
+      .join("")
+      .toUpperCase() || "U";
+
+  const isAdmin = user?.role === "ADMIN";
+
+  // Tutup dropdown saat klik di luar atau menekan Escape.
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  // Proses logout dan kembali ke beranda.
+  const handleLogout = async () => {
+    if (loading) return;
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Logout gagal.");
+      }
+
+      setIsOpen(false);
+
+      router.replace("/");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Terjadi kesalahan saat logout.",
+      );
+
+      setLoading(false);
+    }
+  };
+
+  // Tampilan untuk user yang belum login.
+  if (!user) {
+    return (
+      <div className="customer-profile">
+        <div className="customer-auth-actions">
+          <Link href="/login" className="customer-login-link">
+            Masuk
+          </Link>
+
+          <Link href="/register" className="customer-register-link">
+            Daftar
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="customer-profile" ref={profileRef}>
+      {/* Tombol profil */}
+      <button
+        type="button"
+        className="customer-profile-trigger"
+        onClick={() => {
+          setIsOpen((previous) => !previous);
+          setError("");
+        }}
+        aria-expanded={isOpen}
+        aria-haspopup="true"
+        aria-label="Buka menu profil"
+      >
+        <span className="customer-profile-avatar">{initials}</span>
+
+        <span className="customer-profile-summary">
+          <strong>{user.name}</strong>
+          <small>{isAdmin ? "Administrator" : "Customer"}</small>
+        </span>
+
+        <span className={`customer-profile-chevron ${isOpen ? "opened" : ""}`}>
+          ▾
+        </span>
+      </button>
+
+      {/* Menu dropdown profil */}
+      {isOpen && (
+        <div className="customer-profile-dropdown">
+          <div className="customer-profile-info">
+            <strong>{user.name}</strong>
+            <span>{user.email}</span>
+
+            <small>{isAdmin ? "Administrator" : "Customer"}</small>
+          </div>
+
+          {/* Navigasi ditampilkan sesuai role user. */}
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              className="customer-profile-menu"
+              onClick={() => setIsOpen(false)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" width="8" height="8" rx="1" />
+                <rect x="13" y="3" width="8" height="8" rx="1" />
+                <rect x="3" y="13" width="8" height="8" rx="1" />
+                <rect x="13" y="13" width="8" height="8" rx="1" />
+              </svg>
+              Dashboard Admin
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/akun"
+                className="customer-profile-menu"
+                onClick={() => setIsOpen(false)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21a8 8 0 0 1 16 0" />
+                </svg>
+                Akun Saya
+              </Link>
+
+              <Link
+                href="/riwayat"
+                className="customer-profile-menu"
+                onClick={() => setIsOpen(false)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M8 3h8l4 4v14H4V3h4Z" />
+                  <path d="M8 3v5h8V3M8 13h8M8 17h8" />
+                </svg>
+                Riwayat Pesanan
+              </Link>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="customer-profile-logout"
+            onClick={handleLogout}
+            disabled={loading}
+          >
+            <span>↪</span>
+            {loading ? "Keluar..." : "Logout"}
+          </button>
+
+          {error && (
+            <p className="customer-profile-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
